@@ -1,0 +1,435 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>📇 字卡传讯</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+        body { background: #ededed; display: flex; justify-content: center; align-items: center; min-height: 100vh; padding: 10px; }
+        .app { max-width: 420px; width: 100%; background: #ffffff; border-radius: 28px; box-shadow: 0 20px 60px rgba(0,0,0,0.08); padding: 16px 14px 20px; height: 95vh; display: flex; flex-direction: column; position: relative; overflow: hidden; }
+        /* 背景 */
+        .bg-layer { position: absolute; top: 0; left: 0; right: 0; bottom: 0; z-index: 0; border-radius: 28px; background-size: cover; background-position: center; opacity: 0.15; pointer-events: none; }
+        .app > *:not(.bg-layer) { position: relative; z-index: 1; }
+
+        /* 头部 */
+        .header { display: flex; justify-content: space-between; align-items: center; padding-bottom: 10px; border-bottom: 1px solid rgba(0,0,0,0.06); flex-shrink: 0; }
+        .header-left { display: flex; align-items: center; gap: 10px; }
+        .avatar { width: 36px; height: 36px; border-radius: 50%; background: #e0e0e0; overflow: hidden; cursor: pointer; flex-shrink: 0; border: 2px solid #fff; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+        .avatar img { width: 100%; height: 100%; object-fit: cover; }
+        .user-info { display: flex; flex-direction: column; }
+        .nickname { font-size: 16px; font-weight: 600; color: #1a1a1a; cursor: pointer; }
+        .nickname:hover { opacity: 0.7; }
+        .sub-status { font-size: 10px; color: #999; }
+        .header .badge { background: #eef2f6; padding: 2px 12px; border-radius: 30px; font-size: 11px; color: #888; }
+        .header .settings-btn { font-size: 18px; background: none; border: none; color: #666; cursor: pointer; padding: 0 6px; }
+
+        /* Tab */
+        .tab-bar { display: flex; gap: 4px; background: #f1f3f5; padding: 3px; border-radius: 30px; margin: 8px 0 4px; flex-shrink: 0; }
+        .tab-bar .tab-btn { flex: 1; border: none; background: transparent; padding: 6px 0; border-radius: 30px; font-size: 12px; font-weight: 500; color: #888; cursor: pointer; transition: 0.2s; }
+        .tab-bar .tab-btn.active { background: white; color: #1a1a1a; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+
+        /* 聊天区 */
+        .chat-area { flex: 1; overflow-y: auto; padding: 12px 0 8px; display: flex; flex-direction: column; gap: 6px; scroll-behavior: smooth; }
+        .message { max-width: 80%; padding: 8px 12px; border-radius: 16px; font-size: 14px; line-height: 1.5; word-break: break-word; animation: fadeUp 0.2s ease; position: relative; }
+        .message.sent { align-self: flex-end; background: #95ec69; color: #1a1a1a; border-bottom-right-radius: 4px; }
+        .message.received { align-self: flex-start; background: #ffffff; color: #1a1a1a; border: 1px solid #e9e9e9; border-bottom-left-radius: 4px; }
+        .message .msg-avatar { width: 20px; height: 20px; border-radius: 50%; object-fit: cover; margin-right: 6px; vertical-align: middle; }
+        .message .time { font-size: 10px; opacity: 0.4; margin-top: 3px; display: block; text-align: right; }
+        .message .status { font-size: 9px; opacity: 0.5; margin-left: 6px; }
+        .message .status.read { color: #4caf50; }
+        .message .status.unread { color: #ff9800; }
+        .message img { max-width: 150px; max-height: 120px; border-radius: 10px; display: block; margin-bottom: 4px; }
+        @keyframes fadeUp { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* 输入区 */
+        .input-area { display: flex; gap: 6px; padding-top: 10px; flex-shrink: 0; align-items: center; border-top: 1px solid rgba(0,0,0,0.06); margin-top: 6px; }
+        .input-area input[type="text"] { flex: 1; padding: 8px 14px; border-radius: 30px; border: 1px solid #e0e0e0; font-size: 14px; background: #f8f9fb; outline: none; }
+        .input-area input[type="text"]:focus { border-color: #1a1a1a; background: white; }
+        .input-area button { background: #1a1a1a; color: white; border: none; padding: 8px 16px; border-radius: 30px; font-weight: 500; font-size: 13px; cursor: pointer; }
+        .input-area button:active { transform: scale(0.95); }
+        .input-area .attach-btn { background: #f1f3f5; color: #1a1a1a; font-size: 18px; padding: 5px 10px; border-radius: 30px; border: none; cursor: pointer; }
+
+        .admin-entry { text-align: center; padding-top: 6px; flex-shrink: 0; }
+        .admin-entry button { background: none; border: none; color: #bbb; font-size: 11px; cursor: pointer; padding: 2px 10px; text-decoration: underline; }
+
+        /* 管理面板 */
+        .admin-overlay { display: none; position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.4); border-radius: 28px; z-index: 10; padding: 16px; align-items: flex-end; }
+        .admin-overlay.open { display: flex; }
+        .admin-panel { background: white; border-radius: 24px; padding: 18px 16px; width: 100%; max-height: 80vh; overflow-y: auto; animation: slideUp 0.25s ease; }
+        @keyframes slideUp { from { transform: translateY(30px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+        .admin-panel .close-admin { float: right; background: none; border: none; font-size: 22px; color: #999; cursor: pointer; }
+        .admin-panel .admin-title { font-weight: 600; font-size: 14px; color: #333; margin-bottom: 8px; }
+        .admin-panel .row { display: flex; gap: 6px; margin-bottom: 6px; flex-wrap: wrap; }
+        .admin-panel input, .admin-panel select { flex: 1; padding: 6px 12px; border-radius: 30px; border: 1px solid #e0e4e8; font-size: 13px; min-width: 60px; background: white; }
+        .admin-panel button { background: #1a1a1a; color: white; border: none; padding: 6px 14px; border-radius: 30px; font-size: 12px; cursor: pointer; }
+        .admin-panel .card-item { display: flex; justify-content: space-between; align-items: center; padding: 4px 0; border-bottom: 1px solid #f0f0f0; font-size: 13px; }
+        .admin-panel .card-item .del { color: #ff3b30; background: none; border: none; font-size: 15px; cursor: pointer; }
+        .admin-panel .stat { font-size: 12px; color: #888; margin-bottom: 6px; }
+        .admin-panel .group-mgmt { display: flex; gap: 6px; margin-bottom: 6px; flex-wrap: wrap; }
+        .admin-panel .emoji-grid { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+        .admin-panel .emoji-grid img { width: 36px; height: 36px; object-fit: cover; border-radius: 8px; border: 1px solid #eee; cursor: pointer; }
+
+        /* 云同步 */
+        .admin-panel .cloud-section { background: #f5f7fa; border-radius: 14px; padding: 12px; margin: 8px 0; border: 1px solid #e8ecf0; }
+        .admin-panel .cloud-section .cloud-title { font-weight: 600; font-size: 13px; color: #1a1a1a; margin-bottom: 6px; }
+        .admin-panel .cloud-section .cloud-row { display: flex; gap: 6px; margin-bottom: 4px; flex-wrap: wrap; }
+        .admin-panel .cloud-section .cloud-row input { flex: 1; padding: 5px 10px; border-radius: 30px; border: 1px solid #dce0e5; font-size: 12px; min-width: 60px; }
+        .admin-panel .cloud-section .cloud-actions { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 6px; }
+        .admin-panel .cloud-section .cloud-actions button { font-size: 11px; padding: 4px 12px; }
+        .admin-panel .cloud-section .cloud-actions .upload-btn { background: #0a7e6b; }
+        .admin-panel .cloud-section .cloud-actions .restore-btn { background: #2c5f8a; }
+        .admin-panel .cloud-section .cloud-actions .disconnect-btn { background: #d32f2f; }
+        .admin-panel .cloud-section .cloud-status-text { font-size: 11px; color: #888; margin-top: 4px; }
+
+        /* 个人设置 */
+        .admin-panel .profile-section { background: #f5f7fa; border-radius: 14px; padding: 12px; margin: 8px 0; border: 1px solid #e8ecf0; }
+        .admin-panel .profile-section .profile-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+        .admin-panel .profile-section .profile-row label { font-size: 12px; color: #555; min-width: 50px; }
+        .admin-panel .profile-section .profile-row input[type="text"] { flex: 1; padding: 5px 12px; border-radius: 30px; border: 1px solid #ddd; font-size: 13px; min-width: 80px; }
+        .admin-panel .profile-section .profile-row .avatar-preview { width: 50px; height: 50px; border-radius: 50%; object-fit: cover; border: 2px solid #ddd; cursor: pointer; }
+        .admin-panel .profile-section .profile-row input[type="file"] { font-size: 11px; flex: 1; min-width: 80px; }
+
+        .json-import-export { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0; padding: 8px 0; border-top: 1px solid #f0f0f0; border-bottom: 1px solid #f0f0f0; }
+        .json-import-export button { font-size: 11px; padding: 4px 12px; }
+        .json-import-export .import-btn { background: #0a7e6b; }
+        .json-import-export .export-btn { background: #2c5f8a; }
+        .file-input-hidden { display: none; }
+
+        /* 来电 */
+        .call-overlay { display: none; position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.6); border-radius: 28px; z-index: 20; justify-content: center; align-items: center; flex-direction: column; }
+        .call-overlay.open { display: flex; }
+        .call-box { background: white; border-radius: 30px; padding: 30px 40px; text-align: center; max-width: 300px; width: 90%; box-shadow: 0 20px 60px rgba(0,0,0,0.3); }
+        .call-box .caller-name { font-size: 24px; font-weight: 600; color: #1a1a1a; margin-bottom: 4px; }
+        .call-box .caller-status { font-size: 14px; color: #888; margin-bottom: 20px; }
+        .call-box .call-actions { display: flex; gap: 20px; justify-content: center; }
+        .call-box .call-actions button { width: 60px; height: 60px; border-radius: 50%; border: none; font-size: 28px; cursor: pointer; transition: 0.2s; }
+        .call-box .call-actions button:active { transform: scale(0.9); }
+        .call-box .call-actions .answer-btn { background: #4caf50; color: white; }
+        .call-box .call-actions .reject-btn { background: #f44336; color: white; }
+        .call-box .call-actions .minimize-btn { background: #ff9800; color: white; font-size: 20px; }
+
+        /* 小窗 */
+        .mini-window { display: none; position: absolute; bottom: 80px; right: 10px; background: white; border-radius: 16px; box-shadow: 0 8px 30px rgba(0,0,0,0.15); padding: 10px 14px; z-index: 15; width: 140px; border: 1px solid #eee; }
+        .mini-window.open { display: block; }
+        .mini-window .mini-header { display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 500; color: #333; }
+        .mini-window .mini-header .close-mini { background: none; border: none; font-size: 16px; cursor: pointer; color: #999; }
+        .mini-window .mini-status { font-size: 11px; color: #4caf50; margin-top: 4px; }
+
+        /* 朋友圈 */
+        .moments-area { flex: 1; overflow-y: auto; padding: 8px 0; display: none; flex-direction: column; gap: 12px; }
+        .moments-area.open { display: flex; }
+        .moment-item { background: #f8f9fb; border-radius: 16px; padding: 12px 14px; border: 1px solid #eee; }
+        .moment-item .moment-author { font-weight: 600; font-size: 14px; color: #1a1a1a; }
+        .moment-item .moment-time { font-size: 10px; color: #bbb; float: right; }
+        .moment-item .moment-text { font-size: 14px; color: #333; margin: 6px 0; }
+        .moment-item .moment-actions { display: flex; gap: 12px; margin-top: 6px; font-size: 12px; color: #888; }
+        .moment-item .moment-actions button { background: none; border: none; color: #888; cursor: pointer; font-size: 12px; }
+        .moment-item .moment-actions button.liked { color: #ff4081; }
+        .moment-item .moment-comments { margin-top: 6px; padding-top: 6px; border-top: 1px solid #eee; }
+        .moment-item .moment-comments .comment { font-size: 12px; color: #555; padding: 2px 0; }
+        .moment-item .moment-comments .comment .comment-author { font-weight: 500; color: #1a1a1a; }
+        .moment-item .moment-comment-input { display: flex; gap: 4px; margin-top: 4px; }
+        .moment-item .moment-comment-input input { flex: 1; padding: 4px 10px; border-radius: 20px; border: 1px solid #ddd; font-size: 12px; }
+        .moment-item .moment-comment-input button { background: #1a1a1a; color: white; border: none; padding: 4px 12px; border-radius: 20px; font-size: 11px; cursor: pointer; }
+
+        .empty-chat { text-align: center; color: #ccc; font-size: 13px; padding: 40px 0; }
+        .toast { position: fixed; top: 50%; left: 50%; transform: translate(-50%,-50%); background: rgba(0,0,0,0.8); color: white; padding: 14px 24px; border-radius: 14px; font-size: 13px; z-index: 100; max-width: 280px; text-align: center; animation: fadeUp 0.25s ease; pointer-events: none; }
+        .toast.hide { display: none; }
+        .footer-tip { font-size: 9px; color: #ddd; text-align: center; padding-top: 4px; flex-shrink: 0; }
+        /* 头像上传隐藏 */
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+
+<div class="app" id="app">
+    <div class="bg-layer" id="bgLayer"></div>
+
+    <!-- 头部 -->
+    <div class="header">
+        <div class="header-left">
+            <div class="avatar" id="avatarBtn">
+                <img id="avatarImg" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100'%3E%3Ccircle cx='50' cy='50' r='50' fill='%23e0e0e0'/%3E%3Ctext x='50' y='58' text-anchor='middle' font-size='40' fill='%23999'%3E👤%3C/text%3E%3C/svg%3E" alt="avatar" />
+            </div>
+            <div class="user-info">
+                <span class="nickname" id="nicknameDisplay">我</span>
+                <span class="sub-status" id="subStatus">在线</span>
+            </div>
+        </div>
+        <span class="badge" id="cardCount">0 张</span>
+        <button class="settings-btn" id="openAdminBtn">⚙️</button>
+    </div>
+
+    <!-- Tab -->
+    <div class="tab-bar">
+        <button class="tab-btn active" data-tab="chat">💬 聊天</button>
+        <button class="tab-btn" data-tab="moments">📱 朋友圈</button>
+    </div>
+
+    <!-- 聊天 -->
+    <div class="chat-area" id="chatArea"><div class="empty-chat">暂无消息</div></div>
+    <div class="moments-area" id="momentsArea"></div>
+
+    <!-- 输入 -->
+    <div class="input-area" id="inputArea">
+        <button class="attach-btn" id="imageUploadBtn">📎</button>
+        <input type="text" id="msgInput" placeholder="输入消息..." />
+        <button id="sendMsgBtn">发送</button>
+    </div>
+
+    <div class="admin-entry"><button id="adminEntryBtn">📝 管理字卡</button></div>
+
+    <!-- ===== 管理面板 ===== -->
+    <div class="admin-overlay" id="adminOverlay">
+        <div class="admin-panel">
+            <button class="close-admin" id="closeAdminBtn">✕</button>
+
+            <!-- 个人设置 -->
+            <div class="admin-title">👤 个人设置</div>
+            <div class="profile-section">
+                <div class="profile-row">
+                    <label>昵称</label>
+                    <input type="text" id="nicknameInput" placeholder="输入昵称" />
+                    <button id="saveNicknameBtn">保存</button>
+                </div>
+                <div class="profile-row">
+                    <label>头像</label>
+                    <img class="avatar-preview" id="avatarPreview" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100'%3E%3Ccircle cx='50' cy='50' r='50' fill='%23e0e0e0'/%3E%3Ctext x='50' y='58' text-anchor='middle' font-size='40' fill='%23999'%3E👤%3C/text%3E%3C/svg%3E" />
+                    <input type="file" id="avatarFileInput" accept="image/*" />
+                    <button id="saveAvatarBtn">上传头像</button>
+                </div>
+                <div class="profile-row">
+                    <label>聊天背景</label>
+                    <input type="file" id="bgFileInput" accept="image/*" />
+                    <button id="saveBgBtn">上传背景</button>
+                    <button id="removeBgBtn" style="background:#d32f2f;">移除</button>
+                </div>
+                <div class="profile-row">
+                    <label>状态</label>
+                    <input type="text" id="statusInput" placeholder="在线/忙碌/离开..." />
+                    <button id="saveStatusBtn">保存</button>
+                </div>
+            </div>
+
+            <div class="admin-title">📇 字卡管理</div>
+            <div class="stat" id="adminStat">全部 0 张 · 分组 0</div>
+
+            <!-- 云端同步 -->
+            <div class="cloud-section">
+                <div class="cloud-title">☁️ 云端同步（阿里云OSS）</div>
+                <div class="cloud-row">
+                    <input type="text" id="ossBucket" placeholder="Bucket" />
+                    <input type="text" id="ossRegion" placeholder="地区" />
+                </div>
+                <div class="cloud-row">
+                    <input type="text" id="ossAccessKey" placeholder="AccessKey ID" />
+                    <input type="password" id="ossSecretKey" placeholder="AccessKey Secret" />
+                </div>
+                <div class="cloud-actions">
+                    <button class="upload-btn" id="cloudUploadBtn">☁️ 上传</button>
+                    <button class="restore-btn" id="cloudRestoreBtn">📥 恢复</button>
+                    <button class="disconnect-btn" id="cloudDisconnectBtn">断开</button>
+                    <button id="cloudTestBtn" style="background:#6c757d;">测试</button>
+                </div>
+                <div class="cloud-status-text" id="cloudStatusText">未连接</div>
+            </div><!-- JSON 导入导出 -->
+            <div class="json-import-export">
+                <button class="import-btn" id="importJsonBtn">📥 导入 JSON</button>
+                <button class="export-btn" id="exportJsonBtn">📤 导出 JSON</button>
+                <input type="file" id="jsonFileInput" class="file-input-hidden" accept=".json" />
+            </div>
+
+            <div class="admin-title" style="font-size:13px;margin-top:6px;">📂 分组</div>
+            <div class="group-mgmt">
+                <input type="text" id="newGroupInput" placeholder="新分组名" />
+                <button id="addGroupBtn">➕ 新增</button>
+            </div>
+
+            <div class="admin-title" style="font-size:13px;margin-top:6px;">📝 添加字卡</div>
+            <div class="row">
+                <input type="text" id="newCardInput" placeholder="字卡内容" />
+                <select id="cardGroupSelect"><option value="">未分组</option></select>
+                <button id="addCardBtn">添加</button>
+            </div>
+
+            <div class="admin-title" style="font-size:13px;margin-top:10px;">📋 字卡列表</div>
+            <div id="adminCardList"><div style="color:#bbb;font-size:12px;padding:4px 0;">还没有字卡</div></div>
+
+            <div class="admin-title" style="font-size:13px;margin-top:10px;">😄 表情库</div>
+            <div class="row">
+                <input type="file" id="emojiFileInput" accept="image/*" multiple />
+                <button id="uploadEmojiBtn">上传</button>
+            </div>
+            <div class="emoji-grid" id="emojiPreview"><span style="color:#bbb;font-size:12px;">暂无表情</span></div>
+
+            <div style="margin-top:10px;"><button id="clearAllBtn" style="background:#ff3b30;">清空全部字卡</button></div>
+        </div>
+    </div>
+
+    <!-- 来电 -->
+    <div class="call-overlay" id="callOverlay">
+        <div class="call-box">
+            <div class="caller-name" id="callerName">沈星回</div>
+            <div class="caller-status">📞 正在来电...</div>
+            <div class="call-actions">
+                <button class="answer-btn" id="answerCallBtn">📞</button>
+                <button class="minimize-btn" id="minimizeCallBtn">⛶</button>
+                <button class="reject-btn" id="rejectCallBtn">✕</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="mini-window" id="miniWindow">
+        <div class="mini-header"><span>📞 通话中</span><button class="close-mini" id="closeMiniBtn">✕</button></div>
+        <div class="mini-status">⏳ 通话中...</div>
+    </div>
+
+    <div class="footer-tip">数据存本地 · 支持云端</div>
+</div>
+
+<div class="toast hide" id="toast"></div>
+
+<script>
+    // ================================================================
+    //  数据层
+    // ================================================================
+    const STORAGE_KEY = 'card_chat_data_v9';
+    const OSS_CONFIG_KEY = 'oss_config_v1';
+    const PROFILE_KEY = 'user_profile_v1';
+
+    function loadData() {
+        try { const raw = localStorage.getItem(STORAGE_KEY); if (raw) return JSON.parse(raw); } catch (_) {}
+        return { groups: [], cards: [], emojis: [], messages: [], moments: [] };
+    }
+    function saveData(d) { localStorage.setItem(STORAGE_KEY, JSON.stringify(d)); }
+
+    function loadOSS() {
+        try { const raw = localStorage.getItem(OSS_CONFIG_KEY); if (raw) return JSON.parse(raw); } catch (_) {}
+        return { bucket: '', region: '', accessKey: '', secretKey: '' };
+    }
+    function saveOSS(c) { localStorage.setItem(OSS_CONFIG_KEY, JSON.stringify(c)); }
+
+    function loadProfile() {
+        try { const raw = localStorage.getItem(PROFILE_KEY); if (raw) return JSON.parse(raw); } catch (_) {}
+        return { nickname: '我', avatar: '', bg: '', status: '在线' };
+    }
+    function saveProfile(p) { localStorage.setItem(PROFILE_KEY, JSON.stringify(p)); }
+
+    let data = loadData();
+    let ossConfig = loadOSS();
+    let profile = loadProfile();
+    let callActive = false, callTimer = null;
+
+    // ================================================================
+    //  工具
+    // ================================================================
+    function toast(msg) {
+        const t = document.getElementById('toast');
+        t.textContent = msg;
+        t.className = 'toast';
+        clearTimeout(window._tt);
+        window._tt = setTimeout(() => t.className = 'toast hide', 2000);
+    }
+
+    function getTime() {
+        return new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    }
+
+    // ================================================================
+    //  渲染
+    // ================================================================
+    function renderProfile() {
+        document.getElementById('nicknameDisplay').textContent = profile.nickname || '我';
+        document.getElementById('subStatus').textContent = profile.status || '在线';
+        if (profile.avatar) {
+            document.getElementById('avatarImg').src = profile.avatar;
+            document.getElementById('avatarPreview').src = profile.avatar;
+        }
+        if (profile.bg) {
+            document.getElementById('bgLayer').style.backgroundImage = 'url(' + profile.bg + ')';
+        }
+        document.getElementById('nicknameInput').value = profile.nickname || '';
+        document.getElementById('statusInput').value = profile.status || '';
+    }
+
+    function renderMessages() {
+        const area = document.getElementById('chatArea');
+        if (!data.messages.length) { area.innerHTML = '<div class="empty-chat">暂无消息</div>'; return; }
+        area.innerHTML = data.messages.map(m => {
+            const isSent = m.type === 'sent';
+            const imgHtml = m.image ? `<img src="${m.image}" />` : '';
+            const avatarHtml = isSent && profile.avatar ? `<img class="msg-avatar" src="${profile.avatar}" />` : '';
+            const statusHtml = m.status ? `<span class="status ${m.status}">${m.status === 'read' ? '已读' : '未读'}</span>` : '';
+            return `<div class="message ${isSent ? 'sent' : 'received'}">${avatarHtml}${imgHtml}${m.text || ''}<span class="time">${m.time || ''} ${statusHtml}</span></div>`;
+        }).join('');
+        area.scrollTop = area.scrollHeight;
+    }
+
+    function addMessage(type, text, img) {
+        const msg = { type, text: text || '', image: img || '', time: getTime(), status: 'unread' };
+        data.messages.push(msg);
+        if (data.messages.length > 500) data.messages = data.messages.slice(-400);
+        saveData(data);
+        renderMessages();
+        if (type === 'received' && true) {
+            setTimeout(() => { msg.status = 'read'; saveData(data); renderMessages(); }, 3000 + Math.random() * 2000);
+        }
+    }
+
+    function simulateReply() {
+        if (!data.cards.length) { addMessage('received', '⚠️ 还没有字卡，去管理面板添加'); return; }
+        const card = data.cards[Math.floor(Math.random() * data.cards.length)];
+        setTimeout(() => addMessage('received', card.text), 1000 + Math.random() * 3000);
+    }
+
+    function renderAdminCards() {
+        const c = document.getElementById('adminCardList');
+        if (!data.cards.length) { c.innerHTML = '<div style="color:#bbb;font-size:12px;padding:4px 0;">还没有字卡</div>'; return; }
+        c.innerHTML = data.cards.map((card, idx) =>
+            `<div class="card-item"><span>${card.group ? '['+card.group+'] ' : ''}${card.text}</span><button class="del" data-idx="${idx}">✕</button></div>`
+        ).join('');
+        c.querySelectorAll('.del').forEach(b => {
+            b.addEventListener('click', function() {
+                const i = parseInt(this.dataset.idx);
+                data.cards.splice(i, 1);
+                saveData(data);
+                renderAdminCards();
+                updateStats();
+            });
+        });
+    }
+
+    function renderGroupSelect() {
+        const s = document.getElementById('cardGroupSelect');
+        s.innerHTML = '<option value="">未分组</option>' + data.groups.map(g => `<option value="${g}">${g}</option>`).join('');
+    }
+
+    function renderEmoji() {
+        const c = document.getElementById('emojiPreview');
+        if (!data.emojis.length) { c.innerHTML = '<span style="color:#bbb;font-size:12px;">暂无表情</span>'; return; }
+        c.innerHTML = data.emojis.map((u, i) => `<img src="${u}" data-idx="${i}" />`).join('');
+        c.querySelectorAll('img').forEach(img => {
+            img.addEventListener('dblclick', function() {
+                const i = parseInt(this.dataset.idx);
+                if (confirm('删除这个表情？')) { data.emojis.splice(i, 1); saveData(data); renderEmoji(); }
+            });
+        });
+    }
+
+    function updateStats() {
+        document.getElementById('cardCount').textContent = data.cards.length + ' 张';
+        document.getElementById('adminStat').textContent = '全部 ' + data.cards.length + ' 张 · 分组 ' + data.groups.length;
+    }
+
+    function renderOSSConfig() {
+        document.getElementById('ossBucket').value = ossConfig.bucket || '';
+        document.getElementById('ossRegion').value = ossConfig.region || '';
+        document.getElementById('ossAccessKey').value = ossConfig.accessKey || '';
+        document.getElementById('ossSecretKey').value = ossConfig.secretKey || '';
+        updateCloudStatus();
+    }
+
+    function updateCloudStatus() {
+        const st = document.getElementById('cloudStatusText');
+        if (ossConfig.bucket && ossConfig.accessKey && ossConfig
